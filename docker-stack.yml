@@ -1,0 +1,180 @@
+version: "3.9"
+
+# ─── PRODUCTION — DOCKER SWARM ────────────────────────────────────────────────
+# Prerequisitos:
+#   1. docker swarm init
+#   2. Construir y publicar imágenes (o usar build local con docker stack deploy --resolve-image never)
+#   3. docker stack deploy -c docker-stack.yml ecommerce
+#
+# Ver estado:   docker stack services ecommerce
+# Ver logs API: docker service logs ecommerce_api -f
+# Escalar API:  docker service scale ecommerce_api=5
+
+services:
+
+  # ── Reverse Proxy (1 réplica, puerto publicado) ────────────────────────────
+  nginx:
+    image: ecommerce-nginx:latest
+    build: ./nginx
+    ports:
+      - target: 80
+        published: 80
+        protocol: tcp
+        mode: host        # mode: host pone el puerto directamente en el nodo
+    networks:
+      - frontend-net
+      - backend-net
+    deploy:
+      replicas: 1
+      placement:
+        constraints:
+          - node.role == manager   # El proxy siempre en el manager
+      update_config:
+        parallelism: 1
+        delay: 10s
+        failure_action: rollback
+      restart_policy:
+        condition: on-failure
+        delay: 5s
+        max_attempts: 3
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  # ── Frontend (2 réplicas — alta disponibilidad) ────────────────────────────
+  frontend:
+    image: ecommerce-frontend:latest
+    build: ./frontend
+    networks:
+      - frontend-net
+    deploy:
+      replicas: 2
+      update_config:
+        parallelism: 1           # Actualiza 1 réplica a la vez (zero-downtime)
+        delay: 10s
+        order: start-first       # Levanta la nueva antes de bajar la vieja
+        failure_action: rollback
+      restart_policy:
+        condition: on-failure
+        delay: 5s
+        max_attempts: 3
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 64M
+        reservations:
+          cpus: "0.10"
+          memory: 32M
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost/ || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  # ── API (3 réplicas — balanceo de carga automático) ───────────────────────
+  api:
+    image: ecommerce-api:latest
+    build: ./backend
+    environment:
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_NAME: ecommerce
+      DB_USER: postgres
+      DB_PASSWORD: postgres123
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      PORT: "3000"
+    networks:
+      - backend-net
+    deploy:
+      replicas: 3
+      update_config:
+        parallelism: 1
+        delay: 15s
+        order: start-first
+        failure_action: rollback
+        monitor: 30s             # Observa 30s antes de marcar la actualización como exitosa
+      restart_policy:
+        condition: on-failure
+        delay: 5s
+        max_attempts: 3
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 256M
+        reservations:
+          cpus: "0.25"
+          memory: 128M
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:3000/api/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      start_period: 40s
+      retries: 3
+
+  # ── PostgreSQL (1 réplica + volumen persistente) ──────────────────────────
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ecommerce
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres123
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - /var/db-init:/docker-entrypoint-initdb.d   # montar init.sql en el nodo
+    networks:
+      - backend-net
+    deploy:
+      replicas: 1
+      placement:
+        constraints:
+          - node.role == manager   # La DB siempre en el nodo con el volumen
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+        max_attempts: 3
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d ecommerce"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── Redis (1 réplica) ──────────────────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    command: redis-server --save "" --appendonly no
+    networks:
+      - backend-net
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+        delay: 5s
+        max_attempts: 3
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 128M
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+volumes:
+  db-data:
+    driver: local
+
+networks:
+  frontend-net:
+    driver: overlay       # overlay = red que cruza múltiples nodos Swarm
+    attachable: true
+  backend-net:
+    driver: overlay
+    attachable: true
