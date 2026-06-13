@@ -1,0 +1,20 @@
+<svg width="175" height="36" viewBox="0 0 175 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <!-- Icon: light grey rounded square with geometric T -->
+  <rect width="36" height="36" rx="8" fill="#efefef"/>
+
+  <!-- T crossbar -->
+  <rect x="8.5" y="10" width="19" height="3" rx="1.5" fill="#1a1a1a"/>
+  <!-- T stem -->
+  <rect x="16.5" y="10" width="3" height="17" rx="1.5" fill="#1a1a1a"/>
+
+  <!-- Accent dot — bottom right corner of icon, gives it a custom feel -->
+  <circle cx="28.5" cy="27" r="2" fill="#555555"/>
+
+  <!-- Wordmark -->
+  <text x="50" y="24"
+        font-family="'Helvetica Neue', Helvetica, Arial, sans-serif"
+        font-size="15"
+        letter-spacing="2.5">
+    <tspan font-weight="700" fill="#ffffff">TECH</tspan><tspan font-weight="300" fill="#818181">STORE</tspan>
+  </text>
+</svg>

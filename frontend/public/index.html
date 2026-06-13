@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TechStore — Productos</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <nav>
+    <a class="brand" href="/"><img src="/img/logo.svg" alt="TechStore"></a>
+    <div class="nav-links">
+      <a href="/">Productos</a>
+      <a href="/cart.html">Carrito <span class="cart-badge" id="cartBadge"></span></a>
+    </div>
+  </nav>
+
+  <div class="hero">
+    <h1>Tu tienda de tecnología</h1>
+    <p>Los mejores productos al mejor precio. Envío gratis en pedidos mayores a $100.</p>
+    <a href="#products" class="btn btn-primary">Ver Productos</a>
+  </div>
+
+  <div class="container" id="products">
+    <h2 class="section-title">Catálogo de Productos</h2>
+
+    <div class="filters">
+      <input type="text" id="searchInput" placeholder="Buscar productos...">
+      <select id="categoryFilter">
+        <option value="">Todas las categorías</option>
+      </select>
+    </div>
+
+    <div class="products-grid" id="productsGrid">
+      <div class="loading"><div class="spinner"></div><br>Cargando...</div>
+    </div>
+  </div>
+
+  <div id="toastContainer" class="toast-container"></div>
+  <script src="/js/app.js"></script>
+</body>
+</html>
